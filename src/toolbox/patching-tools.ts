@@ -101,10 +101,10 @@ export async function replace(filename: string, oldContent: string, newContent: 
  */
 export async function patch(filename: string, ...opts: GluegunPatchingPatchOptions[]): Promise<string | false> {
   return update(filename, (data: string) => {
-    const result = opts.reduce(
-      (updatedData: string, opt: GluegunPatchingPatchOptions) => patchString(updatedData, opt) || updatedData,
-      data,
-    )
+    const result = opts.reduce((updatedData: string, opt: GluegunPatchingPatchOptions) => {
+      const patched = patchString(updatedData, opt)
+      return patched !== false ? patched : updatedData
+    }, data)
 
     return result !== data && result
   }) as Promise<string | false>
@@ -150,14 +150,24 @@ function insertNextToPattern(data: string, opts: GluegunPatchingPatchOptions) {
   const isPatternFound = isPatternIncluded(data, findPattern)
   if (!isPatternFound) return false
 
-  const originalString = patternIsString ? findPattern : data.match(findPattern)[0]
-  const newContents = opts.after ? `${originalString}${opts.insert || ''}` : `${opts.insert || ''}${originalString}`
-  return data.replace(findPattern, newContents)
+  const insert = opts.insert || ''
+  const replacement = opts.after ? `$&${insert}` : `${escapeTrailingDollar(insert)}$&`
+  return data.replace(findPattern, replacement)
+}
+
+// An odd run of trailing '$' in a `before` insert would merge with the appended '$&'.
+function escapeTrailingDollar(insert: string): string {
+  let dollars = 0
+  while (insert[insert.length - 1 - dollars] === '$') dollars++
+  return dollars % 2 === 1 ? `${insert}$` : insert
 }
 
 function isPatternIncluded(data: string, findPattern: string | RegExp): boolean {
   if (!findPattern) return false
-  return typeof findPattern === 'string' ? data.includes(findPattern) : findPattern.test(data)
+  if (typeof findPattern === 'string') return data.includes(findPattern)
+  const probe = new RegExp(findPattern.source, findPattern.flags)
+  probe.lastIndex = findPattern.global ? 0 : findPattern.lastIndex
+  return probe.test(data)
 }
 
 const patching: GluegunPatching = { update, append, prepend, replace, patch, exists }
