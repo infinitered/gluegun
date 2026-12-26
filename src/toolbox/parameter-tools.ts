@@ -28,7 +28,9 @@ export function parseParams(commandArray: string | string[], extraOpts: Options 
   }
 
   // chop it up yargsParse!
-  const parsed = yargsParse(commandArray)
+  const parsed = yargsParse(commandArray, {
+    configuration: { 'parse-positional-numbers': false },
+  })
   const array = parsed._.slice()
   delete parsed._
   const options = { ...parsed, ...extraOpts }

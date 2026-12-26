@@ -18,6 +18,17 @@ test('can pass arguments', async () => {
   expect(command.commandPath).toEqual(['hello'])
 })
 
+test('keeps numeric positional arguments as strings', async () => {
+  const r = new Runtime()
+  r.addCoreExtensions()
+  r.addPlugin(`${__dirname}/../fixtures/good-plugins/args`)
+  const { parameters } = await r.run('hello 42 1.0 --count 3')
+
+  expect(parameters.first).toBe('42')
+  expect(parameters.array).toEqual(['42', '1.0'])
+  expect(parameters.options.count).toBe(3)
+})
+
 test('can pass arguments, even with nested alias', async () => {
   const r = new Runtime()
   r.addCoreExtensions()
